@@ -10,11 +10,17 @@ class ModelError(RuntimeError):
 
 
 def read_stream(provider: str, model: str, messages: list[dict], key: str = "") -> Iterable[str]:
-    if provider == "Ollama":
-        url = "http://127.0.0.1:11434/api/chat"
+    if provider in {"Ollama", "Ollama Cloud"}:
+        cloud = provider == "Ollama Cloud"
+        if cloud and not key:
+            raise ModelError("An Ollama Cloud API key is required.")
+        url = "https://ollama.com/api/chat" if cloud else "http://127.0.0.1:11434/api/chat"
         payload = {"model": model, "messages": messages, "stream": True,
                    "options": {"num_ctx": 4096, "num_predict": 1024}}
         headers = {"Content-Type": "application/json"}
+        if cloud:
+            headers["Authorization"] = f"Bearer {key}"
+            payload["options"].pop("num_ctx")
         parser = ollama_chunks
     elif provider == "OpenAI":
         if not key:
